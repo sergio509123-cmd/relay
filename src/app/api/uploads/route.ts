@@ -63,6 +63,19 @@ export async function POST(request: Request) {
       { status: 400, headers: privateJsonHeaders },
     );
   }
+  const nameLower = (file.name || "").toLowerCase();
+  const looksVideo =
+    file.type.startsWith("video/") ||
+    /\.(mp4|mov|m4v|webm|mkv)$/i.test(nameLower);
+  if (!looksVideo) {
+    return Response.json(
+      {
+        error:
+          "That file is not a video. Use an MP4 or MOV (photos like JPG/PNG will not post).",
+      },
+      { status: 400, headers: privateJsonHeaders },
+    );
+  }
   if (file.size > 200 * 1024 * 1024) {
     return Response.json(
       { error: "Video must be under 200MB for this app" },
