@@ -23,9 +23,14 @@ export function signOAuthState(payload: Omit<StatePayload, "exp">): string {
 export function verifyOAuthState(state: string): StatePayload | null {
   const [body, sig] = state.split(".");
   if (!body || !sig) return null;
-  const expected = createHmac("sha256", oauthStateSecret())
-    .update(body)
-    .digest("base64url");
+  let expected: string;
+  try {
+    expected = createHmac("sha256", oauthStateSecret())
+      .update(body)
+      .digest("base64url");
+  } catch {
+    return null;
+  }
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);

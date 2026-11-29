@@ -79,6 +79,31 @@ export default function AppShell() {
     return map;
   }, [connections]);
 
+  const anyDemo = connections.some((c) => c.connected && c.demo);
+  const allLiveConfigured =
+    Boolean(status?.platforms?.youtube?.configured) &&
+    Boolean(status?.platforms?.facebook?.configured) &&
+    Boolean(status?.platforms?.tiktok?.configured);
+
+  function acceptVideoFile(next: File | null) {
+    if (!next) {
+      setFile(null);
+      return;
+    }
+    const ok =
+      next.type.startsWith("video/") ||
+      /\.(mp4|mov|m4v|webm|mkv)$/i.test(next.name);
+    if (!ok) {
+      setError(
+        "Pick a video file (MP4/MOV). Photos like JPG/PNG cannot be posted.",
+      );
+      setFile(null);
+      return;
+    }
+    setError(null);
+    setFile(next);
+  }
+
   function toggleTarget(t: TargetPlatform) {
     setSelected((prev) =>
       prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t],
@@ -155,7 +180,21 @@ export default function AppShell() {
       const res = await fetch("/api/uploads", { method: "POST", body: form });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Upload failed");
-      setMessage("Upload fan-out finished. Check the queue for per-platform status.");
+      const usedDemo = connections.some(
+        (c) =>
+          c.connected &&
+          c.demo &&
+          selected.some((t) =>
+            t.startsWith("facebook")
+              ? c.platform === "facebook"
+              : c.platform === t,
+          ),
+      );
+      setMessage(
+        usedDemo
+          ? "Demo fan-out finished. These are simulated posts — nothing was sent to real YouTube/Facebook/TikTok until you add API secrets."
+          : "Upload fan-out finished. Check the queue for per-platform status.",
+      );
       setFile(null);
       await refresh();
     } catch (err) {
@@ -186,6 +225,15 @@ export default function AppShell() {
           )}
         </div>
       </header>
+
+      {(anyDemo || !allLiveConfigured) && (
+        <div className="mb-8 rounded-xl border border-[rgba(240,195,90,0.35)] bg-[rgba(240,195,90,0.1)] px-4 py-3 text-sm text-[var(--warn)]">
+          <strong className="font-semibold text-sand">Demo mode.</strong>{" "}
+          Connect demo posts are simulated. Nothing goes to your real YouTube,
+          Facebook, or TikTok until those API secrets are added and you Connect
+          for real.
+        </div>
+      )}
 
       <section className="mb-14 grid items-end gap-8 lg:grid-cols-[1.15fr_0.85fr]">
         <div>
@@ -287,15 +335,15 @@ export default function AppShell() {
                 e.preventDefault();
                 setDragging(false);
                 const next = e.dataTransfer.files?.[0];
-                if (next) setFile(next);
+                if (next) acceptVideoFile(next);
               }}
             >
               <input
                 ref={inputRef}
                 type="file"
-                accept="video/*"
+                accept="video/mp4,video/quicktime,video/webm,video/*"
                 className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={(e) => acceptVideoFile(e.target.files?.[0] || null)}
               />
               <p className="font-display text-lg font-semibold text-sand">
                 {file ? file.name : "Drop a video here"}
@@ -450,16 +498,21 @@ export default function AppShell() {
                         {t.errorMessage}
                       </p>
                     )}
-                    {t.externalUrl && (
-                      <a
-                        className="mt-1 inline-block text-xs text-[var(--mint)] underline-offset-2 hover:underline"
-                        href={t.externalUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open post
-                      </a>
-                    )}
+                    {t.externalUrl &&
+                      (t.externalId?.startsWith("demo_") ? (
+                        <p className="mt-1 text-xs text-[var(--warn)]">
+                          Demo link only — not a real post
+                        </p>
+                      ) : (
+                        <a
+                          className="mt-1 inline-block text-xs text-[var(--mint)] underline-offset-2 hover:underline"
+                          href={t.externalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open post
+                        </a>
+                      ))}
                   </li>
                 ))}
               </ul>

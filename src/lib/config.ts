@@ -33,10 +33,13 @@ export function platformConfigured(platform: PlatformId): boolean {
 }
 
 export function oauthStateSecret(): string {
-  return (
-    process.env.OAUTH_STATE_SECRET?.trim() ||
-    "ripple-dev-state-secret-not-for-production"
-  );
+  const secret = process.env.OAUTH_STATE_SECRET?.trim();
+  if (!secret) {
+    throw new Error(
+      "OAUTH_STATE_SECRET is required for real OAuth (demo mode does not need it)",
+    );
+  }
+  return secret;
 }
 
 export function appBaseUrl(request: Request): string {
