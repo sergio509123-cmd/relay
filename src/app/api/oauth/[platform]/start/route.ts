@@ -58,14 +58,13 @@ export async function POST(
     );
   }
 
-  const state = signOAuthState({
-    platform: raw,
-    ownerSub: viewer.sub,
-    nonce: crypto.randomUUID(),
-  });
-
   let url: string;
   try {
+    const state = signOAuthState({
+      platform: raw,
+      ownerSub: viewer.sub,
+      nonce: crypto.randomUUID(),
+    });
     if (raw === "youtube") url = youtubeAuthUrl(request, state);
     else if (raw === "facebook") url = facebookAuthUrl(request, state);
     else url = tiktokAuthUrl(request, state);
